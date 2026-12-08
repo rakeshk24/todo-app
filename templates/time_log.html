@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time Log — {{ todo.title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="timelog-header">
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">&larr; Back</a>
+            <h1>Time Log</h1>
+        </div>
+
+        <div class="todo-summary">
+            <h2>{{ todo.title }}</h2>
+            {% if todo.description %}
+                <p>{{ todo.description }}</p>
+            {% endif %}
+            <div class="time-total-banner" id="time-total-banner">
+                Total: <strong id="total-display">{{ total }} min</strong>
+                {% if total >= 60 %}
+                    <span style="color: #718096; font-size: 0.85em; margin-left: 6px;">
+                        ({{ (total // 60) }}h {{ total % 60 }}m)
+                    </span>
+                {% endif %}
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <ul class="flash-messages">
+                    {% for msg in messages %}
+                        <li class="flash-error">{{ msg }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        {% endwith %}
+
+        <div class="timelog-section">
+            <h3>{{ logs|length }} Session{% if logs|length != 1 %}s{% endif %}</h3>
+
+            {% if logs %}
+                <table class="timelog-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Logged by</th>
+                            <th>Minutes</th>
+                            <th>Note</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="timelog-body">
+                        {% for log in logs %}
+                            <tr class="timelog-row" data-minutes="{{ log.minutes }}">
+                                <td>{{ log.created_at.strftime('%Y-%m-%d %H:%M') if log.created_at else '' }}</td>
+                                <td>{{ log.logged_by }}</td>
+                                <td><strong>{{ log.minutes }}</strong></td>
+                                <td>{{ log.note or '' }}</td>
+                                <td>
+                                    <a href="{{ url_for('delete_time_log', todo_id=todo.id, log_id=log.id) }}"
+                                       class="btn-link btn-delete-log"
+                                       onclick="return confirm('Delete this time entry?')">Delete</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="no-logs">No time logged yet.</p>
+            {% endif %}
+        </div>
+
+        <div class="add-timelog-section">
+            <h3>Log Time</h3>
+            <form method="POST" action="{{ url_for('add_time_log', todo_id=todo.id) }}" class="timelog-form" id="timelog-form">
+                <div class="form-row">
+                    <input
+                        type="number"
+                        name="minutes"
+                        placeholder="Minutes"
+                        class="input-field input-minutes"
+                        min="1"
+                        id="minutes-input"
+                    />
+                    <input
+                        type="text"
+                        name="logged_by"
+                        placeholder="Your name (optional)"
+                        class="input-field input-loggedby"
+                    />
+                </div>
+                <input
+                    type="text"
+                    name="note"
+                    placeholder="Note (optional)"
+                    class="input-field"
+                />
+                <div class="form-preview" id="form-preview"></div>
+                <button type="submit" class="btn btn-primary">Log Time</button>
+            </form>
+        </div>
+    </div>
+    <script>var initialTotal = {{ total }};</script>
+    <script src="{{ url_for('static', filename='js/timer.js') }}"></script>
+</body>
+</html>

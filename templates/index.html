@@ -85,10 +85,20 @@
                                     {% if todo.assignee_email %}
                                         <span style="background: #e8d5ff; color: #764ba2; padding: 2px 10px; border-radius: 10px; font-size: 0.8em; display: inline-block; margin-top: 6px;">{{ todo.assignee_email }}</span>
                                     {% endif %}
+                                    {% set total_mins = namespace(v=0) %}
+                                    {% for log in todo.time_logs %}
+                                        {% set total_mins.v = total_mins.v + log.minutes %}
+                                    {% endfor %}
+                                    {% if total_mins.v > 0 %}
+                                        <span style="background: #bee3f8; color: #2b6cb0; padding: 2px 10px; border-radius: 10px; font-size: 0.8em; display: inline-block; margin-top: 6px;">
+                                            &#9201; {{ total_mins.v }} min
+                                        </span>
+                                    {% endif %}
                                 </div>
                             </div>
                             <div class="todo-actions">
                                 <a href="{{ url_for('edit_todo', todo_id=todo.id) }}" class="btn btn-edit">Edit</a>
+                                <a href="{{ url_for('list_time_logs', todo_id=todo.id) }}" class="btn btn-timelog">Log Time</a>
                                 <a href="{{ url_for('delete_todo', todo_id=todo.id) }}" class="btn btn-delete" onclick="return confirm('Are you sure?')">Delete</a>
                             </div>
                         </div>

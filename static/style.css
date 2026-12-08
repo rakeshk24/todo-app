@@ -314,3 +314,160 @@ textarea.input-field {
         width: 100%;
     }
 }
+
+/* Comments feature */
+.btn-comments {
+    background: #4299e1;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    text-decoration: none;
+    font-size: 0.85em;
+}
+
+.btn-comments:hover {
+    background: #3182ce;
+}
+
+.comments-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.todo-summary {
+    background: #f7fafc;
+    border-left: 4px solid #4299e1;
+    padding: 15px;
+    border-radius: 5px;
+    margin-bottom: 20px;
+}
+
+.todo-status {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-size: 0.8em;
+    margin-top: 8px;
+}
+
+.status-done {
+    background: #c6f6d5;
+    color: #276749;
+}
+
+.status-open {
+    background: #fed7d7;
+    color: #9b2c2c;
+}
+
+.comments-section {
+    margin-bottom: 25px;
+}
+
+.comments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.comment-item {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px;
+    background: #fafafa;
+}
+
+.comment-meta {
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.comment-author {
+    font-weight: 600;
+    color: #2d3748;
+    font-size: 0.9em;
+}
+
+.comment-body {
+    color: #4a5568;
+    line-height: 1.5;
+    margin-bottom: 8px;
+}
+
+.comment-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.btn-link {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.8em;
+    text-decoration: underline;
+    padding: 0;
+}
+
+.btn-delete-comment {
+    color: #e53e3e;
+}
+
+.no-comments {
+    color: #718096;
+    font-style: italic;
+    padding: 10px 0;
+}
+
+.add-comment-section {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 20px;
+    margin-bottom: 20px;
+}
+
+.comment-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.comment-textarea {
+    min-height: 80px;
+    resize: vertical;
+}
+
+.comment-preview-section {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 20px;
+}
+
+.comment-preview-box {
+    min-height: 40px;
+    border: 1px dashed #cbd5e0;
+    border-radius: 5px;
+    padding: 10px;
+    margin-top: 10px;
+    color: #4a5568;
+}
+
+.comment-preview-item {
+    white-space: pre-wrap;
+}
+
+.flash-messages {
+    list-style: none;
+    margin-bottom: 15px;
+}
+
+.flash-error {
+    background: #fed7d7;
+    color: #9b2c2c;
+    padding: 8px 12px;
+    border-radius: 5px;
+    margin-bottom: 5px;
+}

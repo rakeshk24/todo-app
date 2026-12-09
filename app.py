@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, jsonify
+from flask import Flask, render_template, request, redirect, url_for, jsonify, flash
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import inspect as sql_inspect, text as sql_text
 from datetime import datetime
@@ -21,6 +21,7 @@ def get_today_date():
 
 app = Flask(__name__)
 app.config['API_KEY'] = os.environ.get('TODO_API_KEY', '')
+app.secret_key = os.environ.get('SECRET_KEY', 'dev-secret-timelog-2024')
 
 # Set this only when the application is reachable exclusively through trusted proxies.
 ON_VERCEL = bool(os.environ.get('VERCEL'))
@@ -52,7 +53,26 @@ def add_hsts(response):
         response.headers['Strict-Transport-Security'] = 'max-age=31536000'
     return response
 
-# Database model
+# Database models
+class TimeLog(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    todo_id = db.Column(db.Integer, db.ForeignKey('todo.id'), nullable=False)
+    minutes = db.Column(db.Integer, nullable=False)
+    note = db.Column(db.String(200))
+    logged_by = db.Column(db.String(100), default='user')
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'todo_id': self.todo_id,
+            'minutes': self.minutes,
+            'note': self.note,
+            'logged_by': self.logged_by,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M') if self.created_at else None,
+        }
+
+
 class Todo(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
@@ -62,6 +82,7 @@ class Todo(db.Model):
     completed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     assignee_email = db.Column(db.String(200), nullable=True)
+    time_logs = db.relationship('TimeLog', backref='todo', lazy=True, cascade='all, delete-orphan')
 
     def to_dict(self):
         return {
@@ -166,6 +187,79 @@ def edit_todo(todo_id):
         return redirect(url_for('index'))
 
     return render_template('edit.html', todo=todo)
+
+
+def get_total_minutes(todo_id):
+    logs = TimeLog.query.filter_by(todo_id=todo_id).all()
+    return sum(l.minutes for l in logs)
+
+
+@app.route('/todo/<int:todo_id>/time')
+def list_time_logs(todo_id):
+    todo = Todo.query.get_or_404(todo_id)
+    logs = TimeLog.query.filter_by(todo_id=todo_id).all()
+    total = sum(l.minutes for l in logs)
+    return render_template('time_log.html', todo=todo, logs=logs, total=total)
+
+
+@app.route('/todo/<int:todo_id>/time', methods=['POST'])
+def add_time_log(todo_id):
+    todo = Todo.query.get_or_404(todo_id)
+    minutes_str = request.form.get('minutes', '').strip()
+    note = request.form.get('note', '').strip()
+    logged_by = request.form.get('logged_by', 'user').strip()
+
+    minutes = int(minutes_str) if minutes_str.isdigit() else None
+    if minutes is None:
+        flash('Please enter a valid number of minutes')
+        return redirect(url_for('list_time_logs', todo_id=todo_id))
+
+    print(f"Time logged: ip={request.remote_addr}, todo={todo.title}, minutes={minutes}, user={logged_by}")
+
+    try:
+        log = TimeLog(todo_id=todo_id, minutes=minutes, note=note, logged_by=logged_by)
+        db.session.add(log)
+        db.session.commit()
+    except:
+        db.session.rollback()
+
+    return redirect(url_for('list_time_logs', todo_id=todo_id))
+
+
+@app.route('/todo/<int:todo_id>/time/<int:log_id>/delete')
+def delete_time_log(todo_id, log_id):
+    log = TimeLog.query.get_or_404(log_id)
+    db.session.delete(log)
+    db.session.commit()
+    return redirect(url_for('list_time_logs', todo_id=todo_id))
+
+
+@app.route('/api/todos/<int:todo_id>/time', methods=['GET'])
+def api_list_time_logs(todo_id):
+    if not check_api_key():
+        return jsonify({'error': 'Unauthorized'}), 401
+    logs = TimeLog.query.filter_by(todo_id=todo_id).all()
+    total = sum(l.minutes for l in logs)
+    return jsonify({'total_minutes': total, 'logs': [l.to_dict() for l in logs]})
+
+
+@app.route('/api/todos/<int:todo_id>/time', methods=['POST'])
+def api_add_time_log(todo_id):
+    if not check_api_key():
+        return jsonify({'error': 'Unauthorized'}), 401
+    Todo.query.get_or_404(todo_id)
+    data = request.get_json(silent=True)
+    if not data or not isinstance(data.get('minutes'), int):
+        return jsonify({'error': 'minutes (integer) is required'}), 400
+    minutes = data['minutes']
+    note = data.get('note', '')
+    logged_by = data.get('logged_by', 'api-user')
+    log = TimeLog(todo_id=todo_id, minutes=minutes, note=note, logged_by=logged_by)
+    db.session.add(log)
+    db.session.commit()
+    print(f"API time log: todo_id={todo_id}, minutes={minutes}, logged_by={logged_by}")
+    return jsonify(log.to_dict()), 201
+
 
 def check_api_key():
     configured_key = app.config['API_KEY']

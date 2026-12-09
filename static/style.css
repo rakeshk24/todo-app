@@ -314,3 +314,123 @@ textarea.input-field {
         width: 100%;
     }
 }
+
+/* Time tracking feature */
+.btn-timelog {
+    background: #48bb78;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    text-decoration: none;
+    font-size: 0.85em;
+}
+
+.btn-timelog:hover {
+    background: #38a169;
+}
+
+.timelog-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.time-total-banner {
+    margin-top: 10px;
+    background: #ebf8ff;
+    border: 1px solid #bee3f8;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 1em;
+    color: #2b6cb0;
+}
+
+.timelog-section {
+    margin-bottom: 25px;
+}
+
+.timelog-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+    font-size: 0.9em;
+}
+
+.timelog-table th {
+    background: #edf2f7;
+    padding: 8px 10px;
+    text-align: left;
+    color: #4a5568;
+    font-weight: 600;
+    border-bottom: 2px solid #e2e8f0;
+}
+
+.timelog-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #e2e8f0;
+    color: #4a5568;
+}
+
+.timelog-row:hover {
+    background: #f7fafc;
+}
+
+.btn-delete-log {
+    color: #e53e3e;
+    text-decoration: underline;
+    font-size: 0.8em;
+    cursor: pointer;
+}
+
+.no-logs {
+    color: #718096;
+    font-style: italic;
+    padding: 10px 0;
+}
+
+.add-timelog-section {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 20px;
+}
+
+.timelog-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.form-row {
+    display: flex;
+    gap: 10px;
+}
+
+.input-minutes {
+    width: 120px;
+}
+
+.input-loggedby {
+    flex: 1;
+}
+
+.form-preview {
+    min-height: 24px;
+    color: #4a5568;
+    font-size: 0.9em;
+    padding: 4px 0;
+}
+
+.flash-messages {
+    list-style: none;
+    margin-bottom: 15px;
+}
+
+.flash-error {
+    background: #fed7d7;
+    color: #9b2c2c;
+    padding: 8px 12px;
+    border-radius: 5px;
+    margin-bottom: 5px;
+}

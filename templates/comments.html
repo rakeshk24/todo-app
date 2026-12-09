@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comments — {{ todo.title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="comments-header">
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">&larr; Back</a>
+            <h1>Comments</h1>
+        </div>
+
+        <div class="todo-summary">
+            <h2>{{ todo.title }}</h2>
+            {% if todo.description %}
+                <p>{{ todo.description }}</p>
+            {% endif %}
+            <span class="todo-status {% if todo.completed %}status-done{% else %}status-open{% endif %}">
+                {% if todo.completed %}Completed{% else %}Open{% endif %}
+            </span>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <ul class="flash-messages">
+                    {% for msg in messages %}
+                        <li class="flash-error">{{ msg }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        {% endwith %}
+
+        <div class="comments-section">
+            <h3>{{ comments|length }} Comment{% if comments|length != 1 %}s{% endif %}</h3>
+
+            {% if comments %}
+                <div class="comments-list" id="comments-list">
+                    {% for comment in comments %}
+                        <div class="comment-item" data-id="{{ comment.id }}">
+                            <div class="comment-meta">
+                                <span class="comment-author">{{ comment.author }}</span>
+                                <span style="color: #888; font-size: 0.8em; margin-left: 8px;">
+                                    {{ comment.created_at.strftime('%Y-%m-%d %H:%M') if comment.created_at else '' }}
+                                </span>
+                            </div>
+                            <div class="comment-body">{{ comment.body }}</div>
+                            <div class="comment-actions">
+                                <a href="{{ url_for('delete_comment', todo_id=todo.id, comment_id=comment.id) }}"
+                                   class="btn-link btn-delete-comment"
+                                   onclick="return confirm('Delete this comment?')">Delete</a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="no-comments">No comments yet. Be the first!</p>
+            {% endif %}
+        </div>
+
+        <div class="add-comment-section">
+            <h3>Add a Comment</h3>
+            <form method="POST" action="{{ url_for('add_comment', todo_id=todo.id) }}" class="comment-form">
+                <input
+                    type="text"
+                    name="author"
+                    placeholder="Your name (optional)"
+                    class="input-field"
+                />
+                <textarea
+                    name="body"
+                    placeholder="Write a comment..."
+                    class="input-field comment-textarea"
+                    required
+                ></textarea>
+                <button type="submit" class="btn btn-primary">Post Comment</button>
+            </form>
+        </div>
+
+        <div class="comment-preview-section">
+            <h3>Live Preview</h3>
+            <div id="comment-preview" class="comment-preview-box"></div>
+        </div>
+    </div>
+    <script src="{{ url_for('static', filename='js/comments.js') }}"></script>
+</body>
+</html>

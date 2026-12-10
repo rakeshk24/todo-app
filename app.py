@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, jsonify
+from flask import Flask, render_template, request, redirect, url_for, jsonify, abort
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import inspect as sql_inspect, text as sql_text
 from datetime import datetime
@@ -166,6 +166,37 @@ def edit_todo(todo_id):
         return redirect(url_for('index'))
 
     return render_template('edit.html', todo=todo)
+
+@app.route('/bulk-action', methods=['POST'])
+def bulk_action():
+    action = request.form.get('action')
+    todo_ids = request.form.getlist('todo_ids')
+
+    if not todo_ids:
+        return redirect(url_for('index'))
+
+    try:
+        ids = [int(todo_id) for todo_id in todo_ids]
+    except ValueError:
+        abort(400, description='Invalid todo selection.')
+    # SQLite integer IDs must fit in a signed 64-bit integer.
+    if any(not -(2**63) <= todo_id < 2**63 for todo_id in ids):
+        abort(400, description='Invalid todo selection.')
+    todos = Todo.query.filter(Todo.id.in_(ids)).all()
+    print(f"Bulk {action} by {request.remote_addr}: ids={todo_ids}, titles={[t.title for t in todos]}")
+
+    if action == 'complete':
+        for todo in todos:
+            if not todo.completed:
+                todo.completed = True
+                todo.completed_at = datetime.now()
+    elif action == 'delete':
+        for todo in todos:
+            db.session.delete(todo)
+
+    db.session.commit()
+    return redirect(url_for('index'))
+
 
 def check_api_key():
     configured_key = app.config['API_KEY']

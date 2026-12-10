@@ -63,6 +63,7 @@
                             <div class="todo-item {% if todo.completed %}completed{% endif %}">
                                 <input
                                     type="checkbox"
+                                    id="todo-select-{{ todo.id }}"
                                     name="todo_ids"
                                     value="{{ todo.id }}"
                                     class="todo-select"
@@ -77,7 +78,7 @@
                                         />
                                     </a>
                                     <div class="todo-text">
-                                        <h3 class="todo-title">{{ todo.title }}</h3>
+                                        <h3 class="todo-title"><label for="todo-select-{{ todo.id }}">{{ todo.title }}</label></h3>
                                         {% if todo.description %}
                                             <p class="todo-description">{{ todo.description }}</p>
                                         {% endif %}

@@ -19,6 +19,7 @@ shutil.copytree(ROOT / 'templates', APP_ROOT / 'templates')
 shutil.copytree(ROOT / 'static', APP_ROOT / 'static')
 TEST_ENV = os.environ.copy()
 TEST_ENV['TODO_API_KEY'] = 'test-key-only'
+TEST_ENV['SECRET_KEY'] = 'test-session-key'
 TEST_ENV.pop('TRUSTED_PROXY_HOPS', None)
 TEST_ENV.pop('ALLOW_INSECURE_HTTP', None)
 spec = importlib.util.spec_from_file_location('todo_app_test', APP_ROOT / 'app.py')

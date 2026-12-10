@@ -30,12 +30,22 @@
 
         <div class="clone-form-section">
             <h3>Clone Settings</h3>
+            {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    <ul class="flash-messages" role="alert">
+                        {% for msg in messages %}<li class="flash-info">{{ msg }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            {% endwith %}
             <form method="POST" action="{{ url_for('clone_todo_submit', todo_id=todo.id) }}" class="clone-form" id="clone-form">
-                <label class="form-label">Shift deadline by (days)</label>
+                <label class="form-label" for="days-input">Shift deadline by (days)</label>
                 <input
                     type="number"
                     name="days_offset"
                     value="0"
+                    min="{{ -max_days }}"
+                    max="{{ max_days }}"
+                    step="1"
                     class="input-field input-days"
                     id="days-input"
                 />
@@ -65,7 +75,7 @@
     </div>
     <script>
         var originalTitle = {{ todo.title | tojson }};
-        var originalDeadline = {{ (todo.deadline.strftime('%Y-%m-%d') if todo.deadline else '') | tojson }};
+        var originalDeadline = {{ (todo.deadline.date().isoformat() if todo.deadline else '') | tojson }};
     </script>
     <script src="{{ url_for('static', filename='js/clone.js') }}"></script>
 </body>

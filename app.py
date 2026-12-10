@@ -4,6 +4,7 @@ from sqlalchemy import inspect as sql_inspect, text as sql_text
 from datetime import datetime, timedelta
 import hmac
 import os
+import re
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 def normalize_email(email):
@@ -21,7 +22,11 @@ def get_today_date():
 
 app = Flask(__name__)
 app.config['API_KEY'] = os.environ.get('TODO_API_KEY', '')
-app.secret_key = os.environ.get('SECRET_KEY', 'dev-secret-clone-2024')
+app.secret_key = os.environ.get('SECRET_KEY')
+if not app.secret_key:
+    raise RuntimeError('SECRET_KEY must be configured')
+
+MAX_CLONE_DAYS = 36_500
 
 # Set this only when the application is reachable exclusively through trusted proxies.
 ON_VERCEL = bool(os.environ.get('VERCEL'))
@@ -183,26 +188,40 @@ def clone_todo(original, days_offset=0):
 
 
 def get_recent_clones():
-    todos = Todo.query.filter(Todo.title.like('%(copy)%')).all()
-    return todos
+    return (Todo.query.filter(Todo.title.like('%(copy)%'))
+            .order_by(Todo.created_at.desc(), Todo.id.desc()).limit(10).all())
 
 
 @app.route('/clone/<int:todo_id>', methods=['GET'])
 def clone_todo_form(todo_id):
     todo = Todo.query.get_or_404(todo_id)
     recent = get_recent_clones()
-    return render_template('clone.html', todo=todo, recent=recent)
+    return render_template('clone.html', todo=todo, recent=recent, max_days=MAX_CLONE_DAYS)
 
 
 @app.route('/clone/<int:todo_id>', methods=['POST'])
 def clone_todo_submit(todo_id):
     original = Todo.query.get_or_404(todo_id)
-    days_str = request.form.get('days_offset', '0').strip()
-    days_offset = int(days_str) if days_str.lstrip('-').isdigit() else 0
+    days_str = request.form.get('days_offset', '').strip() or '0'
+    try:
+        match = re.fullmatch(r'([+-]?)0*([0-9]{1,5})', days_str)
+        if match is None:
+            raise ValueError
+        days_offset = int(match[1] + match[2])
+        if not -MAX_CLONE_DAYS <= days_offset <= MAX_CLONE_DAYS:
+            raise ValueError
+    except ValueError:
+        flash(f'Enter a whole number between {-MAX_CLONE_DAYS} and {MAX_CLONE_DAYS}.')
+        return redirect(url_for('clone_todo_form', todo_id=todo_id))
+
+    try:
+        new_todo = clone_todo(original, days_offset)
+    except OverflowError:
+        flash('The shifted deadline is outside the supported date range.')
+        return redirect(url_for('clone_todo_form', todo_id=todo_id))
 
     print(f"Cloned todo id={original.id} title={original.title} by ip={request.remote_addr}")
 
-    new_todo = clone_todo(original, days_offset)
     db.session.add(new_todo)
     db.session.commit()
 
@@ -253,7 +272,6 @@ def api_create_todo():
     if deadline is not None and deadline != '':
         if not isinstance(deadline, str):
             return jsonify({'error': 'Invalid deadline'}), 400
-        import re
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}', deadline):
             return jsonify({'error': 'Invalid deadline format, expected YYYY-MM-DDTHH:MM'}), 400
         try:

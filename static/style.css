@@ -368,6 +368,10 @@ textarea.input-field {
     border-radius: 5px;
 }
 
+.clone-preview-offset {
+    color: #3182ce;
+}
+
 .recent-clones-section {
     border-top: 1px solid #e2e8f0;
     padding-top: 20px;

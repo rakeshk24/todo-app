@@ -103,6 +103,7 @@ class AssigneeTests(unittest.TestCase):
         sys.modules[name] = module
         self.addCleanup(sys.modules.pop, name, None)
         with patch.dict(os.environ, {'TODO_API_KEY': 'test-key-only',
+                                     'SECRET_KEY': 'test-session-key',
                                      'TRUSTED_PROXY_HOPS': '0',
                                      'ALLOW_INSECURE_HTTP': '0'}):
             spec.loader.exec_module(module)

@@ -153,18 +153,18 @@ reviews:
           Follow existing project patterns for logging, validation, and auth.
           Keep changes minimal and scoped to the PR. Do not refactor unrelated code
 
+chat:
+  integrations:
+    jira:
+      usage: "enabled"
+
 knowledge_base:
   code_guidelines:
     filePatterns:
       - "**/CODING_GUIDELINES.md"
-  automatic_repository_linking: true #default: false
   jira:
     usage: "enabled"
     project_keys:
       - "To-Do App"
-  chat:
-    integrations:
-      jira:
-        usage: "enabled"
   mcp:
     usage: "enabled"

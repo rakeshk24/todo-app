@@ -1,0 +1,10 @@
+{
+  "name": "todo-app-preview-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/clone_preview.test.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "31.0.1"
+  }
+}

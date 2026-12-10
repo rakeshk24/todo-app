@@ -38,8 +38,16 @@ pip install -r requirements.txt
 
 <!-- coderabbit-ai-generated-section:v1:b01ebdff8dfc54d24b55d73bcbc01f7682f7668be4a8f007beb03d1bf7e7c1c8 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:031319b797bb01cde10285e55a5c5bb72a2e73a6e65745f17ea03f3cbe4e00dc -->
+
 ### 2. Configure and run
 
+Set `SECRET_KEY` in your secret configuration to a unique, randomly generated value for Flask sessions. The application refuses to start if the key is missing or empty.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
 Set `TODO_API_KEY` in your secret configuration to a newly generated, unique secret. The application refuses to start without it. The previously published key is compromised: replace it in every deployment and update clients; never reuse it.
 
 HTTPS is required by default. Terminate TLS at a trusted ingress that rejects cleartext requests and blocks direct access to the application. If TLS terminates at a proxy, set `TRUSTED_PROXY_HOPS` to the exact number of trusted proxies setting `X-Forwarded-Proto`; the ingress must overwrite untrusted forwarded headers. Leave it unset for direct HTTPS.

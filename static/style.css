@@ -314,3 +314,99 @@ textarea.input-field {
         width: 100%;
     }
 }
+
+/* Clone/Duplicate feature */
+.btn-clone {
+    background: #ed8936;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    text-decoration: none;
+    font-size: 0.85em;
+}
+
+.btn-clone:hover {
+    background: #dd6b20;
+}
+
+.clone-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.clone-form-section {
+    margin-bottom: 25px;
+}
+
+.clone-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.form-label {
+    font-weight: 600;
+    color: #4a5568;
+    font-size: 0.9em;
+}
+
+.input-days {
+    max-width: 160px;
+}
+
+.clone-preview {
+    min-height: 24px;
+    color: #4a5568;
+    font-size: 0.9em;
+    padding: 6px 10px;
+    background: #f7fafc;
+    border: 1px dashed #cbd5e0;
+    border-radius: 5px;
+}
+
+.clone-preview-offset {
+    color: #3182ce;
+}
+
+.recent-clones-section {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 20px;
+}
+
+.recent-clones-list {
+    list-style: none;
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.recent-clone-item {
+    padding: 6px 10px;
+    background: #fffbeb;
+    border: 1px solid #fefcbf;
+    border-radius: 5px;
+    font-size: 0.9em;
+    color: #744210;
+}
+
+.recent-clone-title {
+    font-weight: 500;
+}
+
+.flash-messages {
+    list-style: none;
+    margin-bottom: 15px;
+}
+
+.flash-info {
+    background: #ebf8ff;
+    color: #2b6cb0;
+    padding: 8px 12px;
+    border-radius: 5px;
+    margin-bottom: 5px;
+}

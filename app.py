@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, redirect, url_for, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import inspect as sql_inspect, text as sql_text
 from datetime import datetime
+from secrets import token_hex
 import hmac
 import os
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -68,6 +69,7 @@ class Todo(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     assignee_email = db.Column(db.String(200), nullable=True)
     share_token = db.Column(db.String(100), nullable=True)
+    share_nonce = db.Column(db.String(32), nullable=True)
 
     def to_dict(self):
         return {
@@ -80,16 +82,18 @@ class Todo(db.Model):
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M') if self.created_at else None
         }
 
-# Create tables
-with app.app_context():
-    db.create_all()
-    _cols = [c['name'] for c in sql_inspect(db.engine).get_columns('todo')]
-    if 'assignee_email' not in _cols:
-        db.session.execute(sql_text('ALTER TABLE todo ADD COLUMN assignee_email VARCHAR(200)'))
-        db.session.commit()
-    if 'share_token' not in _cols:
-        db.session.execute(sql_text('ALTER TABLE todo ADD COLUMN share_token VARCHAR(100)'))
-        db.session.commit()
+# Hold the SQLite write reservation across creation, inspection, and migration.
+with app.app_context(), db.engine.begin() as connection:
+    if connection.dialect.name == 'sqlite':
+        connection.exec_driver_sql('BEGIN IMMEDIATE')
+    db.metadata.create_all(connection)
+    columns = {column['name'] for column in sql_inspect(connection).get_columns('todo')}
+    if 'assignee_email' not in columns:
+        connection.execute(sql_text('ALTER TABLE todo ADD COLUMN assignee_email VARCHAR(200)'))
+    if 'share_token' not in columns:
+        connection.execute(sql_text('ALTER TABLE todo ADD COLUMN share_token VARCHAR(100)'))
+    if 'share_nonce' not in columns:
+        connection.execute(sql_text('ALTER TABLE todo ADD COLUMN share_nonce VARCHAR(32)'))
 
 # Routes
 @app.route('/')
@@ -179,18 +183,28 @@ def edit_todo(todo_id):
 @app.route('/share/<int:todo_id>')
 def share_todo(todo_id):
     todo = Todo.query.get_or_404(todo_id)
-    todo.share_token = make_token(todo.id, app.config['SHARE_SECRET'])
+    if todo.share_nonce is None:
+        # Only the first worker to share this todo gets to initialize its nonce.
+        db.session.execute(
+            db.update(Todo).where(Todo.id == todo_id, Todo.share_nonce.is_(None))
+            .values(share_nonce=token_hex(16)),
+            execution_options={'synchronize_session': False},
+        )
+        db.session.refresh(todo)
+    token = make_token(todo_id, todo.share_nonce, app.config['SHARE_SECRET'])
+    todo.share_token = token
     db.session.commit()
-    return redirect(url_for('view_shared', token=todo.share_token))
+    return redirect(url_for('view_shared', token=token))
 
 
 @app.route('/s/<token>')
 def view_shared(token):
-    todo_id = read_token(token, app.config['SHARE_SECRET'])
-    if todo_id is None:
+    payload = read_token(token, app.config['SHARE_SECRET'])
+    if payload is None:
         return redirect(url_for('index'))
+    todo_id, nonce = payload
     todo = db.session.get(Todo, todo_id)
-    if todo is None:
+    if todo is None or todo.share_nonce != nonce:
         return redirect(url_for('index'))
     print(f"Share link opened by {request.remote_addr} for '{todo.title}' assigned to {todo.assignee_email}")
     return render_template('share.html', todo=todo, token=token)

@@ -48,7 +48,13 @@ HTTPS is required by default. Terminate TLS at a trusted ingress that rejects cl
 
 <!-- coderabbit-ai-generated-section:v1:fec01688b9b1902f1225f9d4f2b3710c7cc60e361be153fc101dd46c4c7e369a -->
 
-Set `TODO_SHARE_SECRET` in your deployment's secret configuration before starting the app. Generate a separate value for each deployment with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Use the same value across all workers and restarts within that deployment. Links made with the previous hardcoded key or an earlier secret stop working; create new links after rollout or rotation.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e93a2116fabf453bdc34dc9abafca0eadf4dea6f206d476d03bb1195c301678b -->
+
+Set `TODO_SHARE_SECRET` in your deployment's secret configuration before starting the app. Generate a separate value for each deployment with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Use the same value across all workers and restarts within that deployment. Links made with the previous hardcoded key or an earlier secret stop working; create new links after rollout or rotation. This version also binds links to the original todo, so links from earlier versions must be recreated.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 For local development only, set `ALLOW_INSECURE_HTTP=1`, then run `python app.py` and open `http://localhost:5001`. Do not enable this option in deployed environments.
 

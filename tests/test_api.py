@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 import importlib.util
 import os
@@ -171,6 +172,26 @@ class ApiTests(unittest.TestCase):
     def test_sharing_missing_todo_returns_404(self):
         self.assertEqual(self.client.get('/share/999999', base_url=self.https).status_code, 404)
 
+    def test_share_link_stays_with_original_todo_when_id_is_reused(self):
+        with todo_app.app.app_context():
+            todo_app.db.session.add(todo_app.Todo(id=7, title='Original'))
+            todo_app.db.session.commit()
+        original = self.client.get('/share/7', base_url=self.https).location
+        self.assertEqual(self.client.get('/share/7', base_url=self.https).location, original)
+
+        with todo_app.app.app_context():
+            todo_app.db.session.delete(todo_app.db.session.get(todo_app.Todo, 7))
+            todo_app.db.session.commit()
+            todo_app.db.session.add(todo_app.Todo(id=7, title='Replacement'))
+            todo_app.db.session.commit()
+
+        replacement = self.client.get('/share/7', base_url=self.https).location
+        self.assertNotEqual(original, replacement)
+        rejected = self.client.get(original, base_url=self.https)
+        self.assertEqual((rejected.status_code, rejected.location), (302, '/'))
+        self.assertIn(b'<h2>Replacement</h2>',
+                      self.client.get(replacement, base_url=self.https).data)
+
     def test_share_secret_is_required_at_startup(self):
         env = TEST_ENV.copy()
         env.pop('TODO_SHARE_SECRET')
@@ -179,7 +200,7 @@ class ApiTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('TODO_SHARE_SECRET must be configured', result.stderr)
 
-    def test_share_token_migration_preserves_existing_todos(self):
+    def test_concurrent_share_migration_preserves_existing_todos(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / 'legacy.db'
             rows = [(7, 'Existing', 'Keep me'), (9, 'Another', 'Keep me too')]
@@ -193,14 +214,20 @@ class ApiTests(unittest.TestCase):
                     'INSERT INTO todo (id, title, description) VALUES (?, ?, ?)', rows
                 )
             env = dict(TEST_ENV, DATABASE_URL=f'sqlite:///{database}')
-            result = subprocess.run([sys.executable, '-c', 'import app'], cwd=APP_ROOT, env=env,
-                                    capture_output=True, text=True, timeout=10)
-            self.assertEqual(result.returncode, 0, result.stderr)
+            def start_worker():
+                return subprocess.run([sys.executable, '-c', 'import app'], cwd=APP_ROOT, env=env,
+                                      capture_output=True, text=True, timeout=10)
+
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                workers = [pool.submit(start_worker) for _ in range(4)]
+                for worker in workers:
+                    result = worker.result()
+                    self.assertEqual(result.returncode, 0, result.stderr)
             with closing(sqlite3.connect(database)) as connection:
                 migrated = connection.execute(
-                    'SELECT id, title, description, share_token FROM todo ORDER BY id'
+                    'SELECT id, title, description, share_token, share_nonce FROM todo ORDER BY id'
                 ).fetchall()
-            self.assertEqual(migrated, [(*row, None) for row in rows])
+            self.assertEqual(migrated, [(*row, None, None) for row in rows])
 
     def test_https_and_example_urls(self):
         response = self.client.get('/', headers={'X-Forwarded-Proto': 'https'})

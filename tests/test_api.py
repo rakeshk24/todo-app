@@ -1,12 +1,16 @@
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import importlib.util
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta
+from secrets import token_urlsafe
 from unittest.mock import patch
 
 
@@ -15,10 +19,13 @@ ROOT = Path(__file__).resolve().parents[1]
 TEMP = tempfile.TemporaryDirectory()
 APP_ROOT = Path(TEMP.name)
 shutil.copy(ROOT / 'app.py', APP_ROOT / 'app.py')
+shutil.copy(ROOT / 'sharing.py', APP_ROOT / 'sharing.py')
 shutil.copytree(ROOT / 'templates', APP_ROOT / 'templates')
 shutil.copytree(ROOT / 'static', APP_ROOT / 'static')
 TEST_ENV = os.environ.copy()
 TEST_ENV['TODO_API_KEY'] = 'test-key-only'
+TEST_ENV['TODO_SHARE_SECRET'] = token_urlsafe(32)
+TEST_ENV['DATABASE_URL'] = f"sqlite:///{APP_ROOT / 'todos.db'}"
 TEST_ENV.pop('TRUSTED_PROXY_HOPS', None)
 TEST_ENV.pop('ALLOW_INSECURE_HTTP', None)
 spec = importlib.util.spec_from_file_location('todo_app_test', APP_ROOT / 'app.py')
@@ -134,6 +141,93 @@ class ApiTests(unittest.TestCase):
         response = self.client.get('/api/todos/999999', base_url=self.https, headers=self.headers)
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json, {'error': 'Todo not found'})
+
+    def test_share_link_renders_todo_and_rejects_invalid_tokens(self):
+        with todo_app.app.app_context():
+            todo = todo_app.Todo(title='Shared item', description='Shared description')
+            todo_app.db.session.add(todo)
+            todo_app.db.session.commit()
+            todo_id = todo.id
+
+        response = self.client.get(f'/share/{todo_id}', base_url=self.https)
+        self.assertEqual(response.status_code, 302)
+        self.assertRegex(response.location, r'^/s/[^/]+$')
+        link = response.location
+        shared = self.client.get(link, base_url=self.https)
+        self.assertEqual(shared.status_code, 200)
+        self.assertIn(b'<h2>Shared item</h2>', shared.data)
+        self.assertIn(b'Shared description', shared.data)
+        tampered = link[:-1] + ('1' if link.endswith('0') else '0')
+        for path in ('/s/malformed', tampered):
+            with self.subTest(path=path):
+                rejected = self.client.get(path, base_url=self.https)
+                self.assertEqual(rejected.status_code, 302)
+                self.assertEqual(rejected.location, '/')
+
+        with patch.dict(todo_app.app.config, {'SHARE_SECRET': token_urlsafe(32).encode()}):
+            rejected = self.client.get(link, base_url=self.https)
+            self.assertEqual(rejected.status_code, 302)
+            self.assertEqual(rejected.location, '/')
+
+    def test_sharing_missing_todo_returns_404(self):
+        self.assertEqual(self.client.get('/share/999999', base_url=self.https).status_code, 404)
+
+    def test_share_link_stays_with_original_todo_when_id_is_reused(self):
+        with todo_app.app.app_context():
+            todo_app.db.session.add(todo_app.Todo(id=7, title='Original'))
+            todo_app.db.session.commit()
+        original = self.client.get('/share/7', base_url=self.https).location
+        self.assertEqual(self.client.get('/share/7', base_url=self.https).location, original)
+
+        with todo_app.app.app_context():
+            todo_app.db.session.delete(todo_app.db.session.get(todo_app.Todo, 7))
+            todo_app.db.session.commit()
+            todo_app.db.session.add(todo_app.Todo(id=7, title='Replacement'))
+            todo_app.db.session.commit()
+
+        replacement = self.client.get('/share/7', base_url=self.https).location
+        self.assertNotEqual(original, replacement)
+        rejected = self.client.get(original, base_url=self.https)
+        self.assertEqual((rejected.status_code, rejected.location), (302, '/'))
+        self.assertIn(b'<h2>Replacement</h2>',
+                      self.client.get(replacement, base_url=self.https).data)
+
+    def test_share_secret_is_required_at_startup(self):
+        env = TEST_ENV.copy()
+        env.pop('TODO_SHARE_SECRET')
+        result = subprocess.run([sys.executable, '-c', 'import app'], cwd=APP_ROOT, env=env,
+                                capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('TODO_SHARE_SECRET must be configured', result.stderr)
+
+    def test_concurrent_share_migration_preserves_existing_todos(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / 'legacy.db'
+            rows = [(7, 'Existing', 'Keep me'), (9, 'Another', 'Keep me too')]
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute('''CREATE TABLE todo (
+                    id INTEGER PRIMARY KEY, title VARCHAR(200) NOT NULL,
+                    description TEXT, deadline DATETIME, completed BOOLEAN,
+                    completed_at DATETIME, created_at DATETIME, assignee_email VARCHAR(200)
+                )''')
+                connection.executemany(
+                    'INSERT INTO todo (id, title, description) VALUES (?, ?, ?)', rows
+                )
+            env = dict(TEST_ENV, DATABASE_URL=f'sqlite:///{database}')
+            def start_worker():
+                return subprocess.run([sys.executable, '-c', 'import app'], cwd=APP_ROOT, env=env,
+                                      capture_output=True, text=True, timeout=10)
+
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                workers = [pool.submit(start_worker) for _ in range(4)]
+                for worker in workers:
+                    result = worker.result()
+                    self.assertEqual(result.returncode, 0, result.stderr)
+            with closing(sqlite3.connect(database)) as connection:
+                migrated = connection.execute(
+                    'SELECT id, title, description, share_token, share_nonce FROM todo ORDER BY id'
+                ).fetchall()
+            self.assertEqual(migrated, [(*row, None, None) for row in rows])
 
     def test_https_and_example_urls(self):
         response = self.client.get('/', headers={'X-Forwarded-Proto': 'https'})

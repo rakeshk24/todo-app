@@ -22,6 +22,10 @@ def get_today_date():
 
 app = Flask(__name__)
 app.config['API_KEY'] = os.environ.get('TODO_API_KEY', '')
+share_secret = os.environ.get('TODO_SHARE_SECRET', '')
+if len(share_secret.strip()) < 32:
+    raise RuntimeError('TODO_SHARE_SECRET must be configured with at least 32 characters')
+app.config['SHARE_SECRET'] = share_secret.encode('utf-8')
 
 # Set this only when the application is reachable exclusively through trusted proxies.
 ON_VERCEL = bool(os.environ.get('VERCEL'))
@@ -175,14 +179,14 @@ def edit_todo(todo_id):
 @app.route('/share/<int:todo_id>')
 def share_todo(todo_id):
     todo = Todo.query.get_or_404(todo_id)
-    todo.share_token = make_token(todo.id)
+    todo.share_token = make_token(todo.id, app.config['SHARE_SECRET'])
     db.session.commit()
     return redirect(url_for('view_shared', token=todo.share_token))
 
 
 @app.route('/s/<token>')
 def view_shared(token):
-    todo_id = read_token(token)
+    todo_id = read_token(token, app.config['SHARE_SECRET'])
     if todo_id is None:
         return redirect(url_for('index'))
     todo = db.session.get(Todo, todo_id)

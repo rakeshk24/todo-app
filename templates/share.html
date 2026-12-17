@@ -29,7 +29,7 @@
             <button type="button" id="copy-link" class="btn btn-primary">Copy link</button>
             <a href="{{ url_for('index') }}" class="btn btn-secondary">Back to todos</a>
         </div>
-        <p id="copy-status" class="share-status"></p>
+        <p id="copy-status" class="share-status" role="status"></p>
     </div>
     <script src="{{ url_for('static', filename='share.js') }}"></script>
 </body>
